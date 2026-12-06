@@ -126,7 +126,11 @@ receives them. Once the plugin has opened its own report pane, that one
 keeps taking the reports.
 
 The plugin notes the time when an agent starts working and compares file
-modification times against it when the run is done. If it never saw the
+modification times against it when the run is done. A run that ends
+while you are watching its pane arrives from herdr as `idle` rather than
+`done`; the plugin treats that `idle` as the end of the run too, as long
+as it saw the run start, so watching the agent finish does not cost you
+the report. If it never saw the
 run start — it was installed mid-run, say — it measures from that pane's
 previous finished run instead; with neither to go on it opens every
 uncommitted `*.md`, once.

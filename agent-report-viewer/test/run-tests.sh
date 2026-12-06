@@ -454,6 +454,40 @@ test_done_without_start_uses_previous_done() {
 	assert_no_call_grep "^mado" "prev-done: 触っていない md をまたタブに送った"
 }
 
+# 利用者がペインを見ている間にランが終わると、herdr は done ではなく idle を送る。
+test_run_seen_ending_in_idle_opens() {
+	new_work
+	scratch_repo "$WORK/repo"
+	run_hook "$(status_event working)"
+	printf 'plan\n' > "$WORK/repo/plan.md"
+	run_hook "$(status_event idle)"
+	line=$(grep "plugin pane open" "$WORK/calls.log" || true)
+	case "$line" in *plan.md*) ;; *) fail "run-idle: 見ながら終わったランの plan.md が開かれていない ($line)";; esac
+}
+
+# done のあとで利用者がペインを見ると done → idle になる。二度開いてはいけない。
+test_idle_after_done_does_not_reopen() {
+	new_work
+	scratch_repo "$WORK/repo"
+	run_hook "$(status_event working)"
+	printf 'plan\n' > "$WORK/repo/plan.md"
+	run_hook "$(status_event done)"
+	assert_call_grep "plugin pane open" "done-idle: done で開かれていない"
+	: > "$WORK/calls.log"
+	run_hook "$(status_event idle)"
+	assert_calls_empty "done-idle: done のあとの idle でまた動いた"
+}
+
+# 開始を見ていない idle（起動直後の待ち受けなど）では何もしない。
+test_idle_without_start_does_nothing() {
+	new_work
+	scratch_repo "$WORK/repo"
+	printf 'plan\n' > "$WORK/repo/plan.md"
+	run_hook "$(status_event idle)"
+	[ "$HOOK_EXIT" -eq 0 ] || fail "idle-only: exit 0 でない ($HOOK_EXIT)"
+	assert_calls_empty "idle-only: 開始を見ていない idle で動いた"
+}
+
 # ── パスの扱い ──
 
 test_subdir_cwd_resolves_from_repo_root() {
@@ -496,6 +530,9 @@ test_run_opens_md_committed_in_it
 test_run_start_survives_blocked_and_resume
 test_next_run_starts_fresh
 test_done_without_start_uses_previous_done
+test_run_seen_ending_in_idle_opens
+test_idle_after_done_does_not_reopen
+test_idle_without_start_does_nothing
 test_subdir_cwd_resolves_from_repo_root
 test_filename_with_space_opens
 test_staged_md_opens
