@@ -4,7 +4,9 @@
 #
 # 「そのランが触った」の判定には開始時刻が要るので、done 以外のステータス
 # 変化も見る: working / blocked でランの開始時刻をペインごとに記録し、done で
-# それ以降に更新された md だけを対象にする。
+# それ以降に更新された md だけを対象にする。利用者がペインを見ている間に
+# 終わったランは done ではなく idle で届くので、開始を記録していれば idle も
+# ランの終わりとして扱う。
 set -eu
 
 event=${HERDR_PLUGIN_EVENT_JSON:-}
@@ -41,6 +43,13 @@ working|blocked)
 	exit 0
 	;;
 done) ;;
+idle)
+	# 利用者がペインを見ている間にランが終わると、herdr は done ではなく idle を
+	# 送る（seen 状態で両者を分ける）。開始を記録したランの終わりなら done と
+	# 同じに扱う。done の処理は run_mark を消すので、done のあとで画面を見て
+	# done → idle になっても二度は開かない。開始の記録が無い idle は無視する。
+	[ -n "$state" ] && [ -f "$run_mark" ] || exit 0
+	;;
 *) exit 0 ;;
 esac
 
